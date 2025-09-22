@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>💬 WebGuard Chat Scanner</title>
+  <link rel="stylesheet" href="CSS/style.css" />
+  <style>
+    .chat-form {
+      background: rgba(255, 255, 255, 0.1);
+      -webkit-background-filter: blur(10px);
+      border-radius: 16px;
+      padding: 30px;
+      max-width: 600px;
+      margin: 60px auto;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.9);
+      color: #333;
+      font-size: 1rem;
+      resize: vertical;
+      margin-bottom: 15px;
+    }
+
+    .links-found {
+      margin-top: 20px;
+      font-size: 1rem;
+    }
+
+    .link-item {
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .safe { background: rgba(40, 167, 69, 0.2); }
+    .danger { background: rgba(220, 53, 69, 0.2); }
+    .warning { background: rgba(255, 193, 7, 0.2); }
+  </style>
+</head>
+<body class="auth-body">
+  <div class="chat-form">
+    <h2>💬 Scan Chat Messages</h2>
+    <p>Paste any message you received. We'll find and check all links.</p>
+
+    <textarea id="chatInput" placeholder="Paste a message from WhatsApp, Telegram, email, etc...
+👉 'Hi! Click this link to claim your prize: http://freemoney.fun'"></textarea>
+    <button type="button" id="scanBtn">🔍 Scan Links</button>
+<a href="dashboard.php" style="color:#4da6ff; font-size:0.9rem; margin-top:10px; display:block;">
+  🔍 Back to Dashboard
+</a>
+    <div id="results" class="links-found"></div>
+  </div>
+
+  <script>
+    document.getElementById("scanBtn").addEventListener("click", async () => {
+      const text = document.getElementById("chatInput").value.trim();
+      const resultsDiv = document.getElementById("results");
+      resultsDiv.innerHTML = "<p>🔍 Finding and scanning links...</p>";
+
+      if (!text) {
+        resultsDiv.innerHTML = "<p style='color:#ffc107'>⚠️ Please enter a message.</p>";
+        return;
+      }
+
+      try {
+        const response = await fetch("scan-links.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: "message=" + encodeURIComponent(text)
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+          resultsDiv.innerHTML = `<p style='color:red'>❌ ${data.error}</p>`;
+          return;
+        }
+
+        if (data.links.length === 0) {
+          resultsDiv.innerHTML = `<p>📭 No links found in this message.</p>`;
+          return;
+        }
+
+        let html = "<h3>🔎 Found Links:</h3>";
+        data.links.forEach(link => {
+          const status = link.result === 'DANGER' ? '🚨 Dangerous' :
+                        link.result === 'SAFE' ? '✅ Safe' : '⚠️ Suspicious';
+          const color = link.result === 'DANGER' ? 'danger' :
+                       link.result === 'SAFE' ? 'safe' : 'warning';
+
+          html += `
+            <div class="link-item ${color}">
+              <strong>${status}</strong><br>
+              <small>${link.url}</small><br>
+              <em>${link.message}</em>
+            </div>
+          `;
+        });
+
+        resultsDiv.innerHTML = html;
+      } catch (err) {
+        resultsDiv.innerHTML = `<p style='color:red'>❌ Network error: ${err.message}</p>`;
+        console.error(err);
+      }
+    });
+  </script>
+</body>
+</html>
